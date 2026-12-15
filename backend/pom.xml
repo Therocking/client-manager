@@ -25,6 +25,7 @@
         <swagger.version>2.2.56</swagger.version>
         <swagger-ui.version>5.36.0</swagger-ui.version>
         <jetty.version>12.1.16</jetty.version>
+        <jackson.version>2.22.3</jackson.version>
         <junit.version>5.14.5</junit.version>
         <mockito.version>5.25.0</mockito.version>
         <testcontainers.version>1.21.4</testcontainers.version>
@@ -32,6 +33,13 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>com.fasterxml.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>${jackson.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <dependency>
                 <groupId>org.springframework</groupId>
                 <artifactId>spring-framework-bom</artifactId>
