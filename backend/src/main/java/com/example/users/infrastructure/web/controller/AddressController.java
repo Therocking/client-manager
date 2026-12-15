@@ -5,6 +5,8 @@ import com.example.users.application.command.AddressCommandService;
 import com.example.users.application.command.UpdateAddressCommand;
 import com.example.users.infrastructure.web.dto.request.AddressRequest;
 import com.example.users.infrastructure.web.dto.response.AddressResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
@@ -26,11 +28,13 @@ import java.util.UUID;
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 @RequiredArgsConstructor
+@Tag(name = "Addresses")
 public class AddressController {
 
     private final AddressCommandService addressCommandService;
 
     @POST
+    @Operation(summary = "Add an address to a user")
     public Response add(@PathParam("userId") UUID userId, @NotNull @Valid AddressRequest req) {
         AddressResponse created = AddressResponse.from(addressCommandService.add(
                 new AddAddressCommand(userId, req.street(), req.city(), req.country(), req.zip())
@@ -40,6 +44,7 @@ public class AddressController {
 
     @PUT
     @Path("/{addressId}")
+    @Operation(summary = "Update an address")
     public AddressResponse update(
             @PathParam("userId") UUID userId,
             @PathParam("addressId") UUID addressId,
@@ -51,6 +56,7 @@ public class AddressController {
 
     @DELETE
     @Path("/{addressId}")
+    @Operation(summary = "Delete an address")
     public Response delete(@PathParam("userId") UUID userId, @PathParam("addressId") UUID addressId) {
         addressCommandService.delete(userId, addressId);
         return Response.noContent().build();
