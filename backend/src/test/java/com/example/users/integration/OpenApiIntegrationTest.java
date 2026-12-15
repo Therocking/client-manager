@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class OpenApiIntegrationTest extends AbstractIntegrationTest {
 
     @Test
-    void openApiDocument_describesUsersAndAddresses() throws Exception {
+    void openApiDocument_describesEveryResource() throws Exception {
         HttpResponse<String> response = send("GET", "/api/openapi.json");
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.headers().firstValue("Content-Type").orElse("")).startsWith("application/json");
@@ -21,10 +21,11 @@ class OpenApiIntegrationTest extends AbstractIntegrationTest {
                 "/v1/users",
                 "/v1/users/{id}",
                 "/v1/users/{userId}/addresses",
-                "/v1/users/{userId}/addresses/{addressId}");
+                "/v1/users/{userId}/addresses/{addressId}",
+                "/v1/countries/{isoCode}/postal-codes/{postalCode}");
         assertThat(document.at("/paths/~1v1~1users/get/summary").asText()).isEqualTo("List all users");
         assertThat(document.at("/components/schemas").fieldNames()).toIterable()
-                .contains("CreateUserRequest", "UpdateUserRequest", "AddressRequest", "UserResponse");
+                .contains("CreateUserRequest", "UpdateUserRequest", "AddressRequest", "UserResponse", "PostalCodeResponse");
         // Serialized nulls would break Swagger UI.
         assertThat(response.body()).doesNotContain(":null");
     }

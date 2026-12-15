@@ -1,9 +1,11 @@
 package com.example.users.unit;
 
+import com.example.users.domain.gateway.ExternalServiceException;
 import com.example.users.infrastructure.web.dto.request.CreateUserRequest;
 import com.example.users.infrastructure.web.exception.ConstraintViolationExceptionMapper;
 import com.example.users.infrastructure.web.exception.DataIntegrityViolationExceptionMapper;
 import com.example.users.infrastructure.web.exception.EntityNotFoundExceptionMapper;
+import com.example.users.infrastructure.web.exception.ExternalServiceExceptionMapper;
 import com.example.users.infrastructure.web.exception.GenericExceptionMapper;
 import com.example.users.infrastructure.web.exception.JsonProcessingExceptionMapper;
 import com.example.users.infrastructure.web.exception.WebApplicationExceptionMapper;
@@ -86,6 +88,14 @@ class ExceptionMappersTest {
 
         assertThat(response.getStatus()).isEqualTo(409);
         assertThat(body(response).get("message").toString()).isNotBlank().doesNotContain("users_email_key");
+    }
+
+    @Test
+    void externalServiceFailure_is502WithoutInternals() {
+        Response response = new ExternalServiceExceptionMapper()
+                .toResponse(new ExternalServiceException("secret detail", new IllegalStateException("secret cause")));
+
+        assertError(response, 502, "Bad Gateway", "External service unavailable");
     }
 
     @Test

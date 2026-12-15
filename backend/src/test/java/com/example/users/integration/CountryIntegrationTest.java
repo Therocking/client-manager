@@ -1,0 +1,75 @@
+package com.example.users.integration;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class CountryIntegrationTest extends AbstractIntegrationTest {
+
+    // Invented place: the live API could not produce it.
+    @BeforeAll
+    static void stubProvider() {
+        stub("/us/90210", 200, """
+                {"country": "United States", "country abbreviation": "US", "post code": "90210", "places": [
+                  {"place name": "Stubville", "longitude": "-1.50", "latitude": "2.50",
+                   "state": "Teststate", "state abbreviation": "TS"}]}""");
+        stub("/us/00000", 404, "{}");
+        stub("/us/50000", 500, "{}");
+    }
+
+    @Test
+    void findPostalCode_returnsPlaces() throws Exception {
+        HttpResponse<String> response = send("GET", "/api/v1/countries/us/postal-codes/90210");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.headers().firstValue("Content-Type")).hasValue("application/json");
+        assertThat(json(response)).isEqualTo(new ObjectMapper().readTree("""
+                {"countryCode": "US", "country": "United States", "postalCode": "90210", "places": [
+                  {"name": "Stubville", "state": "Teststate", "latitude": "2.50", "longitude": "-1.50"}]}"""));
+    }
+
+    @Test
+    void findPostalCode_unknownCode() throws Exception {
+        assertError(send("GET", "/api/v1/countries/us/postal-codes/00000"), 404);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "usa, 90210, isoCode",
+            "u1, 90210, isoCode",
+            "us, 12345678901, postalCode",
+            "us, 90.210, postalCode"})
+    void findPostalCode_invalidParameter(String isoCode, String postalCode, String parameter) throws Exception {
+        HttpResponse<String> response = send("GET", "/api/v1/countries/" + isoCode + "/postal-codes/" + postalCode);
+
+        assertError(response, 400);
+        assertThat(json(response).get("message").asText())
+                .startsWith(parameter + ": ")
+                .doesNotContain("findPostalCode");
+    }
+
+    @Test
+    void findPostalCode_providerFailure() throws Exception {
+        HttpResponse<String> response = send("GET", "/api/v1/countries/us/postal-codes/50000");
+
+        assertError(response, 502);
+        assertThat(json(response).get("message").asText()).doesNotContain("localhost", "500");
+    }
+
+    private static void stub(String path, int status, String json) {
+        postalCodeProvider.createContext(path, exchange -> {
+            byte[] body = json.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(status, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+    }
+}

@@ -12,6 +12,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -32,6 +34,9 @@ abstract class AbstractIntegrationTest {
     @Container
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16");
 
+    /** Stands in for the external postal code API, so no test can reach the live one. */
+    static com.sun.net.httpserver.HttpServer postalCodeProvider;
+
     private static HttpServer server;
     private static WebappContext webapp;
 
@@ -43,6 +48,11 @@ abstract class AbstractIntegrationTest {
         System.setProperty("DB_USER", postgres.getUsername());
         System.setProperty("DB_PASSWORD", postgres.getPassword());
         System.setProperty("CORS_ALLOWED_ORIGINS", "http://localhost," + ALLOWED_ORIGIN);
+
+        postalCodeProvider = com.sun.net.httpserver.HttpServer.create(
+                new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        postalCodeProvider.start();
+        System.setProperty("POSTAL_CODE_API_URL", "http://localhost:" + postalCodeProvider.getAddress().getPort());
 
         server = new HttpServer();
         server.addListener(new NetworkListener("http", "localhost", 0));
@@ -56,6 +66,7 @@ abstract class AbstractIntegrationTest {
     static void stopServer() {
         webapp.undeploy();
         server.shutdownNow();
+        postalCodeProvider.stop(0);
     }
 
     static HttpRequest.Builder request(String path) {

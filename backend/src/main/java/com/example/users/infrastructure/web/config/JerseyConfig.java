@@ -1,10 +1,12 @@
 package com.example.users.infrastructure.web.config;
 
 import com.example.users.infrastructure.web.controller.AddressController;
+import com.example.users.infrastructure.web.controller.CountryController;
 import com.example.users.infrastructure.web.controller.UserController;
 import com.example.users.infrastructure.web.exception.ConstraintViolationExceptionMapper;
 import com.example.users.infrastructure.web.exception.DataIntegrityViolationExceptionMapper;
 import com.example.users.infrastructure.web.exception.EntityNotFoundExceptionMapper;
+import com.example.users.infrastructure.web.exception.ExternalServiceExceptionMapper;
 import com.example.users.infrastructure.web.exception.GenericExceptionMapper;
 import com.example.users.infrastructure.web.exception.JsonProcessingExceptionMapper;
 import com.example.users.infrastructure.web.exception.WebApplicationExceptionMapper;
@@ -25,6 +27,7 @@ public class JerseyConfig extends ResourceConfig {
     public JerseyConfig() {
         register(UserController.class);
         register(AddressController.class);
+        register(CountryController.class);
         register(openApiResource());
 
         // Without Jackson's own mappers, so ours produce the error JSON.
@@ -35,6 +38,7 @@ public class JerseyConfig extends ResourceConfig {
         register(ConstraintViolationExceptionMapper.class);
         register(JsonProcessingExceptionMapper.class);
         register(DataIntegrityViolationExceptionMapper.class);
+        register(ExternalServiceExceptionMapper.class);
         register(WebApplicationExceptionMapper.class);
         register(GenericExceptionMapper.class);
 
@@ -49,7 +53,8 @@ public class JerseyConfig extends ResourceConfig {
                 .addServersItem(new Server().url("/api"));
         SwaggerConfiguration config = new SwaggerConfiguration()
                 .openAPI(openApi)
-                .resourceClasses(Set.of(UserController.class.getName(), AddressController.class.getName()));
+                .resourceClasses(Set.of(UserController.class.getName(), AddressController.class.getName(),
+                        CountryController.class.getName()));
         OpenApiResource resource = new OpenApiResource();
         resource.openApiConfiguration(config);
         return resource;
