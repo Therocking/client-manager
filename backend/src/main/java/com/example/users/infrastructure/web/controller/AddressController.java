@@ -5,47 +5,54 @@ import com.example.users.application.command.AddressCommandService;
 import com.example.users.application.command.UpdateAddressCommand;
 import com.example.users.infrastructure.web.dto.request.AddressRequest;
 import com.example.users.infrastructure.web.dto.response.AddressResponse;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.stereotype.Component;
 
 import java.util.UUID;
 
-@RestController
-@RequestMapping("/api/v1/users/{userId}/addresses")
+@Component
+@Path("/v1/users/{userId}/addresses")
+@Produces(MediaType.APPLICATION_JSON)
+@Consumes(MediaType.APPLICATION_JSON)
 @RequiredArgsConstructor
-@Tag(name = "Addresses")
 public class AddressController {
 
     private final AddressCommandService addressCommandService;
 
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Add an address to a user")
-    public AddressResponse add(@PathVariable UUID userId, @Valid @RequestBody AddressRequest req) {
-        return AddressResponse.from(addressCommandService.add(
+    @POST
+    public Response add(@PathParam("userId") UUID userId, @NotNull @Valid AddressRequest req) {
+        AddressResponse created = AddressResponse.from(addressCommandService.add(
                 new AddAddressCommand(userId, req.street(), req.city(), req.country(), req.zip())
         ));
+        return Response.status(Response.Status.CREATED).entity(created).build();
     }
 
-    @PutMapping("/{addressId}")
-    @Operation(summary = "Update an address")
+    @PUT
+    @Path("/{addressId}")
     public AddressResponse update(
-            @PathVariable UUID userId,
-            @PathVariable UUID addressId,
-            @Valid @RequestBody AddressRequest req) {
+            @PathParam("userId") UUID userId,
+            @PathParam("addressId") UUID addressId,
+            @NotNull @Valid AddressRequest req) {
         return AddressResponse.from(addressCommandService.update(
                 new UpdateAddressCommand(addressId, userId, req.street(), req.city(), req.country(), req.zip())
         ));
     }
 
-    @DeleteMapping("/{addressId}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Delete an address")
-    public void delete(@PathVariable UUID userId, @PathVariable UUID addressId) {
+    @DELETE
+    @Path("/{addressId}")
+    public Response delete(@PathParam("userId") UUID userId, @PathParam("addressId") UUID addressId) {
         addressCommandService.delete(userId, addressId);
+        return Response.noContent().build();
     }
 }

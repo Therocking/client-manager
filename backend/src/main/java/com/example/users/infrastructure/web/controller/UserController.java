@@ -7,61 +7,67 @@ import com.example.users.application.query.UserQueryService;
 import com.example.users.infrastructure.web.dto.request.CreateUserRequest;
 import com.example.users.infrastructure.web.dto.request.UpdateUserRequest;
 import com.example.users.infrastructure.web.dto.response.UserResponse;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.UUID;
 
-@RestController
-@RequestMapping("/api/v1/users")
+@Component
+@Path("/v1/users")
+@Produces(MediaType.APPLICATION_JSON)
+@Consumes(MediaType.APPLICATION_JSON)
 @RequiredArgsConstructor
-@Tag(name = "Users")
 public class UserController {
 
     private final UserCommandService userCommandService;
     private final UserQueryService userQueryService;
 
-    @GetMapping
-    @Operation(summary = "List all users")
+    @GET
     public List<UserResponse> list() {
         return userQueryService.findAll().stream()
                 .map(UserResponse::from)
                 .toList();
     }
 
-    @GetMapping("/{id}")
-    @Operation(summary = "Get user by ID")
-    public UserResponse get(@PathVariable UUID id) {
+    @GET
+    @Path("/{id}")
+    public UserResponse get(@PathParam("id") UUID id) {
         return UserResponse.from(userQueryService.findById(id));
     }
 
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Create a user")
-    public UserResponse create(@Valid @RequestBody CreateUserRequest req) {
-        return UserResponse.from(userCommandService.create(
+    @POST
+    public Response create(@NotNull @Valid CreateUserRequest req) {
+        UserResponse created = UserResponse.from(userCommandService.create(
                 new CreateUserCommand(req.firstname(), req.lastname(), req.email(), req.photo())
         ));
+        return Response.status(Response.Status.CREATED).entity(created).build();
     }
 
-    @PutMapping("/{id}")
-    @Operation(summary = "Update a user")
-    public UserResponse update(@PathVariable UUID id, @Valid @RequestBody UpdateUserRequest req) {
+    @PUT
+    @Path("/{id}")
+    public UserResponse update(@PathParam("id") UUID id, @NotNull @Valid UpdateUserRequest req) {
         return UserResponse.from(userCommandService.update(
                 new UpdateUserCommand(id, req.firstname(), req.lastname(), req.email(), req.photo())
         ));
     }
 
-    @DeleteMapping("/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Delete a user")
-    public void delete(@PathVariable UUID id) {
+    @DELETE
+    @Path("/{id}")
+    public Response delete(@PathParam("id") UUID id) {
         userCommandService.delete(id);
+        return Response.noContent().build();
     }
 }

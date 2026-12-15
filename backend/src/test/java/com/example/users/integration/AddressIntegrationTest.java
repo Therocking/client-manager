@@ -1,92 +1,71 @@
 package com.example.users.integration;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import java.net.http.HttpResponse;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@Testcontainers
-class AddressIntegrationTest {
+import static org.assertj.core.api.Assertions.assertThat;
 
-    @Container
-    @ServiceConnection
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16");
-
-    @Autowired
-    MockMvc mockMvc;
+class AddressIntegrationTest extends AbstractIntegrationTest {
 
     private String userId;
+    private String addresses;
 
     @BeforeEach
     void createUser() throws Exception {
-        String resp = mockMvc.perform(post("/api/v1/users")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"firstname":"Alice","lastname":"Test","email":"alice%s@example.com"}
-                                """.formatted(System.nanoTime())))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        userId = resp.split("\"id\":\"")[1].split("\"")[0];
+        HttpResponse<String> created = send("POST", "/api/v1/users", """
+                {"firstname":"Alice","lastname":"Test","email":"alice%s@example.com"}
+                """.formatted(System.nanoTime()));
+        assertThat(created.statusCode()).isEqualTo(201);
+        userId = json(created).get("id").asText();
+        addresses = "/api/v1/users/" + userId + "/addresses";
     }
 
     @Test
     void addAndDeleteAddress() throws Exception {
-        String resp = mockMvc.perform(post("/api/v1/users/" + userId + "/addresses")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"street":"123 Main St","city":"Springfield","country":"US","zip":"12345"}
-                                """))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").exists())
-                .andReturn().getResponse().getContentAsString();
+        HttpResponse<String> created = send("POST", addresses, """
+                {"street":"123 Main St","city":"Springfield","country":"US","zip":"12345"}
+                """);
+        assertThat(created.statusCode()).isEqualTo(201);
+        assertThat(json(created).get("id").asText()).isNotBlank();
+        assertThat(json(created).get("userId").asText()).isEqualTo(userId);
+        assertThat(userAddresses()).containsExactly(json(created));
 
-        String addressId = resp.split("\"id\":\"")[1].split("\"")[0];
-
-        mockMvc.perform(delete("/api/v1/users/" + userId + "/addresses/" + addressId))
-                .andExpect(status().isNoContent());
+        assertThat(send("DELETE", addresses + "/" + json(created).get("id").asText()).statusCode()).isEqualTo(204);
+        assertThat(userAddresses()).isEmpty();
     }
 
     @Test
     void updateAddress() throws Exception {
-        String resp = mockMvc.perform(post("/api/v1/users/" + userId + "/addresses")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"street":"Old St","city":"OldCity","country":"US","zip":"00000"}
-                                """))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+        HttpResponse<String> created = send("POST", addresses, """
+                {"street":"Old St","city":"OldCity","country":"US","zip":"00000"}
+                """);
+        assertThat(created.statusCode()).isEqualTo(201);
 
-        String addressId = resp.split("\"id\":\"")[1].split("\"")[0];
-
-        mockMvc.perform(put("/api/v1/users/" + userId + "/addresses/" + addressId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"street":"New St","city":"NewCity","country":"CA","zip":"99999"}
-                                """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.street").value("New St"))
-                .andExpect(jsonPath("$.city").value("NewCity"));
+        HttpResponse<String> updated = send("PUT", addresses + "/" + json(created).get("id").asText(), """
+                {"street":"New St","city":"NewCity","country":"CA","zip":"99999"}
+                """);
+        assertThat(updated.statusCode()).isEqualTo(200);
+        assertThat(json(updated).get("street").asText()).isEqualTo("New St");
+        assertThat(json(updated).get("city").asText()).isEqualTo("NewCity");
+        assertThat(userAddresses()).containsExactly(json(updated));
     }
 
     @Test
     void addAddress_validationFails() throws Exception {
-        mockMvc.perform(post("/api/v1/users/" + userId + "/addresses")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"street":"","city":"","country":"","zip":""}
-                                """))
-                .andExpect(status().isBadRequest());
+        assertError(send("POST", addresses, """
+                {"street":"","city":"","country":"","zip":""}
+                """), 400);
+    }
+
+    @Test
+    void addAddress_missingBody() throws Exception {
+        assertError(send("POST", addresses, ""), 400);
+    }
+
+    private JsonNode userAddresses() throws Exception {
+        return json(send("GET", "/api/v1/users/" + userId)).get("addresses");
     }
 }

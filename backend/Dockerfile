@@ -3,10 +3,9 @@ WORKDIR /app
 COPY pom.xml .
 RUN mvn dependency:go-offline -q
 COPY src ./src
-RUN mvn package -DskipTests
+RUN mvn package -Dmaven.test.skip=true -q
 
-FROM eclipse-temurin:25-jre
-WORKDIR /app
-COPY --from=build /app/target/*.jar app.jar
+FROM tomcat:10.1-jre25
+RUN rm -rf /usr/local/tomcat/webapps/*
+COPY --from=build /app/target/ROOT.war /usr/local/tomcat/webapps/ROOT.war
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]

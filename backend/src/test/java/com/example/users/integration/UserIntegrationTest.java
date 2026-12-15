@@ -1,90 +1,137 @@
 package com.example.users.integration;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
-import static org.hamcrest.Matchers.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@Testcontainers
-class UserIntegrationTest {
+import static org.assertj.core.api.Assertions.assertThat;
 
-    @Container
-    @ServiceConnection
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16");
+class UserIntegrationTest extends AbstractIntegrationTest {
 
-    @Autowired
-    MockMvc mockMvc;
+    private static final String USERS = "/api/v1/users";
 
     @Test
     void createAndListUsers() throws Exception {
-        mockMvc.perform(post("/api/v1/users")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"firstname":"Jane","lastname":"Doe","email":"jane@example.com","photo":null}
-                                """))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").exists())
-                .andExpect(jsonPath("$.email").value("jane@example.com"));
+        HttpResponse<String> created = send("POST", USERS, """
+                {"firstname":"Jane","lastname":"Doe","email":"jane@example.com","photo":null}
+                """);
+        assertThat(created.statusCode()).isEqualTo(201);
+        assertThat(json(created).fieldNames()).toIterable()
+                .containsExactlyInAnyOrder("id", "firstname", "lastname", "email", "photo", "addresses");
+        assertThat(json(created).get("id").asText()).isNotBlank();
+        assertThat(json(created).get("email").asText()).isEqualTo("jane@example.com");
 
-        mockMvc.perform(get("/api/v1/users"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(1))));
+        HttpResponse<String> list = send("GET", USERS);
+        assertThat(list.statusCode()).isEqualTo(200);
+        assertThat(json(list).isArray()).isTrue();
+        assertThat(json(list)).isNotEmpty();
     }
 
     @Test
     void getUserById_notFound() throws Exception {
-        mockMvc.perform(get("/api/v1/users/00000000-0000-0000-0000-000000000000"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value(404));
+        assertError(send("GET", USERS + "/00000000-0000-0000-0000-000000000000"), 404);
     }
 
     @Test
     void createUser_validationFails() throws Exception {
-        mockMvc.perform(post("/api/v1/users")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"firstname":"","lastname":"","email":"not-an-email"}
-                                """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
+        HttpResponse<String> response = send("POST", USERS, """
+                {"firstname":"","lastname":"","email":"not-an-email"}
+                """);
+        assertError(response, 400);
+        assertThat(json(response).get("message").asText().split(", "))
+                .hasSize(3)
+                .anyMatch(m -> m.startsWith("firstname: "))
+                .anyMatch(m -> m.startsWith("lastname: "))
+                .anyMatch(m -> m.startsWith("email: "));
     }
 
     @Test
     void updateAndDeleteUser() throws Exception {
-        String response = mockMvc.perform(post("/api/v1/users")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"firstname":"Tom","lastname":"Smith","email":"tom@example.com"}
-                                """))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+        HttpResponse<String> created = send("POST", USERS, """
+                {"firstname":"Tom","lastname":"Smith","email":"tom@example.com"}
+                """);
+        assertThat(created.statusCode()).isEqualTo(201);
+        String user = USERS + "/" + json(created).get("id").asText();
 
-        String id = response.split("\"id\":\"")[1].split("\"")[0];
+        HttpResponse<String> updated = send("PUT", user, """
+                {"firstname":"Thomas","lastname":"Smith","email":"tom@example.com"}
+                """);
+        assertThat(updated.statusCode()).isEqualTo(200);
+        assertThat(json(updated).get("firstname").asText()).isEqualTo("Thomas");
+        assertThat(json(send("GET", user)).get("firstname").asText()).isEqualTo("Thomas");
 
-        mockMvc.perform(put("/api/v1/users/" + id)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"firstname":"Thomas","lastname":"Smith","email":"tom@example.com"}
-                                """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.firstname").value("Thomas"));
+        assertThat(send("DELETE", user).statusCode()).isEqualTo(204);
+        assertError(send("GET", user), 404);
+    }
 
-        mockMvc.perform(delete("/api/v1/users/" + id))
-                .andExpect(status().isNoContent());
+    @Test
+    void duplicateEmail_conflicts() throws Exception {
+        String first = """
+                {"firstname":"Ann","lastname":"One","email":"ann@example.com"}
+                """;
+        String second = """
+                {"firstname":"Bob","lastname":"Two","email":"bob@example.com"}
+                """;
+        assertThat(send("POST", USERS, first).statusCode()).isEqualTo(201);
+        String bob = USERS + "/" + json(send("POST", USERS, second)).get("id").asText();
 
-        mockMvc.perform(get("/api/v1/users/" + id))
-                .andExpect(status().isNotFound());
+        HttpResponse<String> response = send("POST", USERS, first);
+        assertError(response, 409);
+        assertThat(json(response).get("message").asText()).doesNotContainIgnoringCase("constraint", "sql", "users_");
+        assertError(send("PUT", bob, first), 409);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{", "{\"firstname\": \"Jane", "{\"firstname\":{}}", "[]"})
+    void malformedJson_isBadRequest(String body) throws Exception {
+        HttpResponse<String> response = send("POST", USERS, body);
+        assertError(response, 400);
+        assertThat(json(response).get("message").asText()).doesNotContain("com.", "jackson", "line:");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "null"})
+    void missingBody_isBadRequest(String body) throws Exception {
+        assertError(send("POST", USERS, body), 400);
+    }
+
+    @Test
+    void unknownPath_notFound() throws Exception {
+        assertError(send("GET", "/api/v1/nope"), 404);
+    }
+
+    @Test
+    void wadl_notExposed() throws Exception {
+        assertError(send("GET", "/api/application.wadl"), 404);
+    }
+
+    @Test
+    void unsupportedMethod_notAllowed() throws Exception {
+        HttpResponse<String> response = send("DELETE", USERS);
+        assertError(response, 405);
+        assertThat(response.headers().firstValue("Allow").orElse("").split(",\\s*"))
+                .contains("GET", "POST")
+                .doesNotContain("DELETE");
+    }
+
+    @Test
+    void corsPreflight_allowsConfiguredOriginOnly() throws Exception {
+        HttpResponse<String> allowed = preflight(ALLOWED_ORIGIN);
+        assertThat(allowed.statusCode()).isEqualTo(200);
+        assertThat(allowed.headers().firstValue("Access-Control-Allow-Origin")).hasValue(ALLOWED_ORIGIN);
+        assertThat(allowed.headers().firstValue("Access-Control-Allow-Methods")).hasValue("GET,POST,PUT,DELETE,OPTIONS");
+
+        assertThat(preflight("http://evil.example").headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
+    }
+
+    private static HttpResponse<String> preflight(String origin) throws Exception {
+        return send(request(USERS)
+                .header("Origin", origin)
+                .header("Access-Control-Request-Method", "PUT")
+                .header("Access-Control-Request-Headers", "content-type")
+                .method("OPTIONS", HttpRequest.BodyPublishers.noBody()));
     }
 }
