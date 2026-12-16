@@ -2,6 +2,7 @@
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import { addressesApi } from '$lib/api/addresses.js';
+  import AddressFields from '$lib/components/AddressFields.svelte';
 
   const userId = $derived($page.params.id!);
 
@@ -28,10 +29,7 @@
 <form onsubmit={submit}>
   {#if error}<p class="error">{error}</p>{/if}
 
-  <label>Street<input bind:value={street} required /></label>
-  <label>City<input bind:value={city} required /></label>
-  <label>Country<input bind:value={country} required /></label>
-  <label>ZIP<input bind:value={zip} required /></label>
+  <AddressFields bind:street bind:city bind:country bind:zip />
 
   <div style="display:flex;gap:.5rem;">
     <button type="submit" class="btn">Add</button>
