@@ -1,6 +1,7 @@
 package com.example.users.infrastructure.web.controller;
 
 import com.example.users.application.query.CountryQueryService;
+import com.example.users.infrastructure.web.dto.response.CountryResponse;
 import com.example.users.infrastructure.web.dto.response.PostalCodeResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -21,6 +22,13 @@ import org.springframework.stereotype.Component;
 public class CountryController {
 
     private final CountryQueryService countryQueryService;
+
+    @GET
+    @Path("/{isoCode}")
+    @Operation(summary = "Get country information from an external public SOAP service")
+    public CountryResponse findCountry(@PathParam("isoCode") @Pattern(regexp = "[A-Za-z]{2}") String isoCode) {
+        return CountryResponse.from(countryQueryService.findCountry(isoCode));
+    }
 
     @GET
     @Path("/{isoCode}/postal-codes/{postalCode}")

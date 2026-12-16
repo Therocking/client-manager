@@ -25,7 +25,9 @@
         <swagger.version>2.2.56</swagger.version>
         <swagger-ui.version>5.36.0</swagger-ui.version>
         <jetty.version>12.1.16</jetty.version>
+        <jaxws.version>4.0.5</jaxws.version>
         <jackson.version>2.22.3</jackson.version>
+        <jaxb.version>4.0.9</jaxb.version>
         <junit.version>5.14.5</junit.version>
         <mockito.version>5.25.0</mockito.version>
         <testcontainers.version>1.21.4</testcontainers.version>
@@ -37,6 +39,13 @@
                 <groupId>com.fasterxml.jackson</groupId>
                 <artifactId>jackson-bom</artifactId>
                 <version>${jackson.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.glassfish.jaxb</groupId>
+                <artifactId>jaxb-bom</artifactId>
+                <version>${jaxb.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -98,6 +107,13 @@
         <dependency>
             <groupId>org.glassfish.jersey.ext</groupId>
             <artifactId>jersey-bean-validation</artifactId>
+        </dependency>
+
+        <!-- SOAP client (JAX-WS) -->
+        <dependency>
+            <groupId>com.sun.xml.ws</groupId>
+            <artifactId>jaxws-rt</artifactId>
+            <version>${jaxws.version}</version>
         </dependency>
 
         <!-- OpenAPI -->
@@ -234,6 +250,26 @@
                         </path>
                     </annotationProcessorPaths>
                 </configuration>
+            </plugin>
+            <plugin>
+                <groupId>com.sun.xml.ws</groupId>
+                <artifactId>jaxws-maven-plugin</artifactId>
+                <version>${jaxws.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>wsimport</goal>
+                        </goals>
+                        <configuration>
+                            <wsdlDirectory>${project.basedir}/src/main/resources/wsdl</wsdlDirectory>
+                            <wsdlFiles>
+                                <wsdlFile>CountryInfoService.wsdl</wsdlFile>
+                            </wsdlFiles>
+                            <packageName>com.example.users.infrastructure.external.soap</packageName>
+                            <wsdlLocation>/wsdl/CountryInfoService.wsdl</wsdlLocation>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

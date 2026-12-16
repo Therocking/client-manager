@@ -12,6 +12,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -37,6 +38,9 @@ abstract class AbstractIntegrationTest {
     /** Stands in for the external postal code API, so no test can reach the live one. */
     static com.sun.net.httpserver.HttpServer postalCodeProvider;
 
+    /** Stands in for the external SOAP country service, so no test can reach the live one. */
+    static com.sun.net.httpserver.HttpServer countryProvider;
+
     private static HttpServer server;
     private static WebappContext webapp;
 
@@ -49,10 +53,10 @@ abstract class AbstractIntegrationTest {
         System.setProperty("DB_PASSWORD", postgres.getPassword());
         System.setProperty("CORS_ALLOWED_ORIGINS", "http://localhost," + ALLOWED_ORIGIN);
 
-        postalCodeProvider = com.sun.net.httpserver.HttpServer.create(
-                new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
-        postalCodeProvider.start();
+        postalCodeProvider = startProvider();
         System.setProperty("POSTAL_CODE_API_URL", "http://localhost:" + postalCodeProvider.getAddress().getPort());
+        countryProvider = startProvider();
+        System.setProperty("COUNTRY_INFO_URL", "http://localhost:" + countryProvider.getAddress().getPort());
 
         server = new HttpServer();
         server.addListener(new NetworkListener("http", "localhost", 0));
@@ -67,6 +71,14 @@ abstract class AbstractIntegrationTest {
         webapp.undeploy();
         server.shutdownNow();
         postalCodeProvider.stop(0);
+        countryProvider.stop(0);
+    }
+
+    private static com.sun.net.httpserver.HttpServer startProvider() throws IOException {
+        com.sun.net.httpserver.HttpServer provider = com.sun.net.httpserver.HttpServer.create(
+                new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        provider.start();
+        return provider;
     }
 
     static HttpRequest.Builder request(String path) {

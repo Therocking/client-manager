@@ -22,10 +22,12 @@ class OpenApiIntegrationTest extends AbstractIntegrationTest {
                 "/v1/users/{id}",
                 "/v1/users/{userId}/addresses",
                 "/v1/users/{userId}/addresses/{addressId}",
+                "/v1/countries/{isoCode}",
                 "/v1/countries/{isoCode}/postal-codes/{postalCode}");
         assertThat(document.at("/paths/~1v1~1users/get/summary").asText()).isEqualTo("List all users");
         assertThat(document.at("/components/schemas").fieldNames()).toIterable()
-                .contains("CreateUserRequest", "UpdateUserRequest", "AddressRequest", "UserResponse", "PostalCodeResponse");
+                .contains("CreateUserRequest", "UpdateUserRequest", "AddressRequest", "UserResponse", "PostalCodeResponse",
+                        "CountryResponse");
         // Serialized nulls would break Swagger UI.
         assertThat(response.body()).doesNotContain(":null");
     }
